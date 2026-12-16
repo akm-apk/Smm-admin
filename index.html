@@ -1,0 +1,162 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121212" />
+  <link rel="manifest" href="manifest.json">
+  <title>All-in-One Chat App</title>
+  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@joeattardi/emoji-button@4.6.4/dist/index.min.js"></script>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 0; }
+    .chat { padding: 1rem; }
+    #messages > div { padding: 5px; border-bottom: 1px solid #ccc; }
+    .dark { background: #121212; color: white; }
+    img.profile { width: 30px; height: 30px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <div style="padding: 10px;">
+    <button onclick="googleLogin()">🔐 Login with Google</button>
+    <button onclick="toggleTheme()">🌗 Toggle Dark Mode</button>
+    <input type="text" id="searchInput" placeholder="🔍 Search...">
+  </div>
+  <div class="chat">
+    <div id="typingStatus"></div>
+    <div id="messages"></div>
+    <div>
+      <textarea id="messageInput" placeholder="Write a message..." rows="2"></textarea>
+      <div id="emojiPicker"></div>
+      <button id="emojiBtn">😊</button>
+      <input type="file" id="fileInput">
+      <button onclick="sendMessage()">Send</button>
+      <button onclick="uploadFile()">📎</button>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+    import { getDatabase, ref, set, push, onChildAdded, update, onValue } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";const firebaseConfig = {
+  apiKey: "AIzaSyAdJH1iWcLLe0fA8xAuZkONvR4wT7SQnqI",
+  authDomain: "adda-a955e.firebaseapp.com",
+  projectId: "adda-a955e",
+  storageBucket: "adda-a955e.appspot.com",
+  messagingSenderId: "890300577950",
+  appId: "1:890300577950:web:7567c5bf56309a1f31e38f"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+const storage = getStorage(app);
+let user;
+const messagesRef = ref(db, "messages");
+
+onAuthStateChanged(auth, u => {
+  if (u) {
+    user = u;
+    listenMessages();
+    setupTyping();
+  }
+});
+
+window.googleLogin = () => {
+  signInWithPopup(auth, new GoogleAuthProvider());
+};
+
+window.sendMessage = () => {
+  const msg = document.getElementById("messageInput").value;
+  if (!msg) return;
+  const newMsgRef = push(messagesRef);
+  set(newMsgRef, {
+    text: msg,
+    sender: user.uid,
+    name: user.displayName,
+    time: Date.now(),
+    seen: false
+  });
+  document.getElementById("messageInput").value = "";
+};
+
+function listenMessages() {
+  onChildAdded(messagesRef, (snap) => {
+    const msg = snap.val();
+    const key = snap.key;
+    if (msg.sender !== user.uid && !msg.seen) {
+      update(ref(db, `messages/${key}`), { seen: true });
+    }
+    const div = document.createElement("div");
+    div.innerHTML = `<b>${msg.name}</b>: ${msg.text || ''} ${msg.fileUrl ? `<a href='${msg.fileUrl}' target='_blank'>📎 ${msg.fileName}</a>` : ''} ${(msg.sender === user.uid) ? (msg.seen ? '✅ Seen' : '⏳ Sent') : ''}`;
+    document.getElementById("messages").appendChild(div);
+  });
+}
+
+// Emoji
+const picker = new EmojiButton();
+document.getElementById("emojiBtn").addEventListener("click", () => picker.togglePicker(document.getElementById("emojiBtn")));
+picker.on("emoji", emoji => {
+  document.getElementById("messageInput").value += emoji;
+});
+
+// Typing
+function setupTyping() {
+  const typingRef = ref(db, `typingStatus/${user.uid}`);
+  document.getElementById("messageInput").addEventListener("input", () => {
+    set(typingRef, { name: user.displayName, typing: true });
+    setTimeout(() => set(typingRef, { name: user.displayName, typing: false }), 1000);
+  });
+
+  onValue(ref(db, "typingStatus"), snap => {
+    const typingUsers = Object.values(snap.val() || {}).filter(u => u.typing && u.name !== user.displayName);
+    document.getElementById("typingStatus").innerText = typingUsers.length ? `${typingUsers[0].name} is typing...` : "";
+  });
+}
+
+// File upload
+window.uploadFile = () => {
+  const file = document.getElementById("fileInput").files[0];
+  if (!file) return;
+  const fileRef = storageRef(storage, `uploads/${Date.now()}_${file.name}`);
+  uploadBytes(fileRef, file).then(() => getDownloadURL(fileRef)).then(url => {
+    const newMsgRef = push(messagesRef);
+    set(newMsgRef, {
+      fileUrl: url,
+      fileName: file.name,
+      sender: user.uid,
+      name: user.displayName,
+      time: Date.now(),
+      seen: false
+    });
+  });
+};
+
+// Dark mode
+window.toggleTheme = () => {
+  document.body.classList.toggle("dark");
+  localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+};
+if (localStorage.getItem("theme") === "dark") document.body.classList.add("dark");
+
+// Search
+document.getElementById("searchInput").addEventListener("input", function () {
+  const query = this.value.toLowerCase();
+  const all = document.querySelectorAll("#messages > div");
+  all.forEach(div => {
+    div.style.display = div.textContent.toLowerCase().includes(query) ? "block" : "none";
+  });
+});
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js')
+    .then(() => console.log('✅ PWA service worker registered'))
+    .catch(err => console.error('❌ Service worker registration failed:', err));
+}
+
+  </script>
+</body>
+</html>
