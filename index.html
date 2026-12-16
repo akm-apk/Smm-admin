@@ -34,7 +34,7 @@ input:focus,select:focus{outline:2px solid var(--g)}
 td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
 .tag{padding:3px 10px;border-radius:99px;background:#eee;font-size:12px;font-weight:600}
 .pending{background:#fff1d6;color:#9a5b00}.approved,.completed{background:#d9f7ec;color:#04785a}.rejected,.cancelled{background:#fde1df;color:#b42318}.processing{background:#dde8ff;color:#1d4ed8}
-#errbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:999;background:#b42318;color:#fff;padding:12px 14px;border-radius:12px;font:500 13px Poppins,system-ui,sans-serif;display:none}</style></head><body>
+#errbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:999;background:#b42318;color:#fff;padding:12px 14px;border-radius:12px;font:500 13px Poppins,system-ui,sans-serif;display:none}.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}.mbox{background:#fff;border-radius:18px;padding:18px;max-width:780px;width:100%}.mbox h3{margin:14px 0 8px}.uid{font-size:11px;color:var(--mut);word-break:break-all}</style></head><body>
 <div id="errbar"></div>
 <script>window.showErr=function(m){var e=document.getElementById("errbar");e.textContent=m;e.style.display="block"};window.addEventListener("error",function(e){showErr("Error: "+e.message)});window.addEventListener("unhandledrejection",function(e){showErr("Error: "+(e.reason&&e.reason.message||e.reason))});setTimeout(function(){if(!window.__loaded)showErr("Script failed to load. Check internet / try Chrome with Desktop site OFF.")},4000);</script>
 
@@ -58,6 +58,7 @@ td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
       <button data-t="orders">📦 Orders <span class="b hide" id="bOrd">0</span></button>
       <button data-t="services">🛠 Services</button>
       <button data-t="users">👥 Users</button>
+      <button data-t="payments">💳 Payments</button>
     </nav>
     <button class="btn gray" id="btnOut" style="margin-top:20px;width:100%">Logout</button>
   </aside>
@@ -91,6 +92,7 @@ td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
       <div class="top"><h2>Services</h2></div>
       <div class="card"><h3 id="sTitle">Add service</h3>
         <input id="sName" placeholder="Service name (e.g. Facebook Page Likes)">
+        <input id="sCat" placeholder="Category (e.g. Facebook Likes) — include the platform name">
         <div class="row"><input id="sRate" type="number" step="0.01" placeholder="Rate per 1000 (৳)"><input id="sMin" type="number" placeholder="Min"><input id="sMax" type="number" placeholder="Max"></div>
         <button class="btn" id="btnSave">Save</button> <button class="btn gray hide" id="btnCancel">Cancel edit</button>
       </div>
@@ -102,8 +104,28 @@ td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
       <div class="top"><h2>Users</h2><input id="uSearch" placeholder="Search email or name" style="width:240px"></div>
       <div class="card scroll"><table id="tUsr"></table></div>
     </section>
+
+    <!-- Payments -->
+    <section id="t-payments" class="hide">
+      <div class="top"><h2>Payment methods</h2></div>
+      <p class="muted">These show on the user's "Add Funds" page.</p>
+      <div class="card"><h3>Add payment method</h3>
+        <div class="row"><input id="pName" placeholder="Name (e.g. bKash Personal)"><input id="pNumber" placeholder="Number / account"></div>
+        <input id="pNote" placeholder="Note (optional, e.g. Send Money only)">
+        <button class="btn" id="btnPay">Add</button>
+      </div>
+      <div class="card scroll"><table id="tPay"></table></div>
+    </section>
   </main>
 </div>
+
+<div id="modal" class="modal hide"><div class="mbox">
+  <div class="top"><div><h2 id="mTitle" style="margin:0;font-size:20px"></h2><div class="uid" id="mUid"></div></div><button class="btn gray sm" id="mClose">Close ✕</button></div>
+  <div class="stats" id="mStats"></div>
+  <button class="btn sm" id="mAdj">Adjust balance</button>
+  <h3>Deposits</h3><div class="scroll"><table id="mDep"></table></div>
+  <h3>Orders</h3><div class="scroll"><table id="mOrd"></table></div>
+</div></div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -129,7 +151,7 @@ const r2 = n => Math.round(n * 100) / 100, tk = n => "৳" + r2(n || 0);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const st = s => `<span class="tag ${s}">${s}</span>`;
 const when = t => t?.seconds ? new Date(t.seconds * 1000).toLocaleString() : "";
-let unsubs = [], isAdmin = false, users = [], deposits = [], orders = [], services = [], editId = null;
+let methods = [], unsubs = [], isAdmin = false, users = [], deposits = [], orders = [], services = [], editId = null;
 
 const doLogin = async () => {
   const p = new GoogleAuthProvider();
@@ -147,7 +169,7 @@ $("btnOut").onclick = $("btnOut2").onclick = () => signOut(auth);
 
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === b));
-  ["dash","deposits","orders","services","users"].forEach(t => $("t-" + t).classList.toggle("hide", t !== b.dataset.t));
+  ["dash","deposits","orders","services","users","payments"].forEach(t => $("t-" + t).classList.toggle("hide", t !== b.dataset.t));
 });
 
 onAuthStateChanged(auth, u => {
@@ -160,6 +182,7 @@ onAuthStateChanged(auth, u => {
   if (!isAdmin) return;
   $("amail").textContent = u.email;
   const sub = (name, fn) => unsubs.push(onSnapshot(collection(db, name), s => { fn(s.docs.map(d => ({id: d.id, ...d.data()}))); renderAll(); }, e => alert(name + ": " + e.message)));
+  unsubs.push(onSnapshot(doc(db, "settings", "payments"), s => { methods = s.data()?.methods || []; renderAll(); }, e => alert("payments: " + e.message)));
   sub("users", x => users = x); sub("deposits", x => deposits = x); sub("orders", x => orders = x); sub("services", x => services = x);
 });
 
@@ -194,13 +217,34 @@ function renderAll() {
   table("tOrd", ["Date","User","Service","Link","Qty","Charge","Status"], newest(orders).filter(o => fo === "all" || o.status === fo)
     .map(o => [when(o.createdAt), esc(o.email), esc(o.serviceName), `<a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${esc(o.link)}</a>`, o.qty, tk(o.charge), ordSel(o)]));
 
-  table("tSvc", ["Name","Rate/1000","Min","Max",""], services.map(s => [esc(s.name), tk(s.rate), s.min, s.max,
+  table("tSvc", ["Name","Category","Rate/1000","Min","Max",""], services.map(s => [esc(s.name), esc(s.category || "General"), tk(s.rate), s.min, s.max,
     `<button class="btn sm o" data-es="${s.id}">Edit</button><button class="btn sm red" data-ds="${s.id}">Delete</button>`]));
+
+  table("tPay", ["Name","Number","Note",""], methods.map((m, i) => [esc(m.name), esc(m.number), esc(m.note), `<button class="btn sm red" data-dp="${i}">Delete</button>`]));
 
   const q = $("uSearch").value.toLowerCase();
   table("tUsr", ["Name","Email","Balance","Joined",""], newest(users).filter(u => (u.email + " " + u.name).toLowerCase().includes(q))
-    .map(u => [esc(u.name), esc(u.email), `<b>${tk(u.balance)}</b>`, when(u.createdAt), `<button class="btn sm" data-ub="${u.id}">Adjust balance</button>`]));
+    .map(u => [esc(u.name), esc(u.email), `<b>${tk(u.balance)}</b>`, when(u.createdAt), `<button class="btn sm o" data-uv="${u.id}">Open</button><button class="btn sm" data-ub="${u.id}">Adjust</button>`]));
+  renderModal();
 }
+let viewUid = null;
+function renderModal() {
+  const u = users.find(x => x.id === viewUid);
+  $("modal").classList.toggle("hide", !u);
+  if (!u) return;
+  const ud = newest(deposits.filter(d => d.uid === u.id)), uo = newest(orders.filter(o => o.uid === u.id));
+  const dep = ud.filter(d => d.status === "approved").reduce((a, d) => a + d.amount, 0);
+  const spent = uo.filter(o => o.status !== "cancelled").reduce((a, o) => a + o.charge, 0);
+  $("mTitle").textContent = (u.name || "User") + " — " + u.email;
+  $("mUid").textContent = "UID: " + u.id;
+  $("mStats").innerHTML = [["Balance", tk(u.balance)], ["Total deposited", tk(dep)], ["Total spent", tk(spent)], ["Orders", uo.length], ["Joined", when(u.createdAt) || "-"]]
+    .map(([l, n]) => `<div class="stat"><div class="n" style="font-size:${l === "Joined" ? 13 : 22}px">${n}</div><div class="l">${l}</div></div>`).join("");
+  table("mDep", ["Date","Method","Amount","TrxID","Status",""], ud.map(d => [when(d.createdAt), esc(d.method), tk(d.amount), esc(d.trxId), st(d.status), depBtns(d)]));
+  table("mOrd", ["Date","Service","Link","Qty","Charge","Status"], uo.map(o => [when(o.createdAt), esc(o.serviceName), esc(o.link), o.qty, tk(o.charge), ordSel(o)]));
+}
+$("mClose").onclick = () => { viewUid = null; renderModal(); };
+$("modal").onclick = e => { if (e.target.id === "modal") { viewUid = null; renderModal(); } };
+$("mAdj").onclick = () => viewUid && adjust(viewUid);
 $("fDep").onchange = $("fOrd").onchange = $("uSearch").oninput = renderAll;
 
 /* ---- deposits ---- */
@@ -235,10 +279,10 @@ async function setStatus(id, status, selEl) {
 }
 
 /* ---- services ---- */
-function resetForm() { editId = null; ["sName","sRate","sMin","sMax"].forEach(i => $(i).value = ""); $("sTitle").textContent = "Add service"; $("btnCancel").classList.add("hide"); }
+function resetForm() { editId = null; ["sName","sCat","sRate","sMin","sMax"].forEach(i => $(i).value = ""); $("sTitle").textContent = "Add service"; $("btnCancel").classList.add("hide"); }
 $("btnCancel").onclick = resetForm;
 $("btnSave").onclick = async () => {
-  const data = {name: $("sName").value.trim(), rate: +$("sRate").value, min: +$("sMin").value, max: +$("sMax").value};
+  const data = {name: $("sName").value.trim(), category: $("sCat").value.trim() || "General", rate: +$("sRate").value, min: +$("sMin").value, max: +$("sMax").value};
   if (!data.name || !data.rate || !data.min || !data.max) return alert("Fill all fields");
   if (data.min > data.max) return alert("Min can't be bigger than Max");
   if (editId) await updateDoc(doc(db, "services", editId), data); else await addDoc(collection(db, "services"), data);
@@ -259,6 +303,15 @@ async function adjust(id) {
   } catch (e) { alert(e.message); }
 }
 
+/* ---- payments ---- */
+const savePay = () => setDoc(doc(db, "settings", "payments"), {methods});
+$("btnPay").onclick = async () => {
+  const name = $("pName").value.trim(), number = $("pNumber").value.trim(), note = $("pNote").value.trim();
+  if (!name || !number) return alert("Enter name and number");
+  methods = [...methods, {name, number, note}];
+  try { await savePay(); ["pName","pNumber","pNote"].forEach(i => $(i).value = ""); } catch (e) { alert(e.message); }
+};
+
 /* ---- click handlers ---- */
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !isAdmin) return;
@@ -266,10 +319,12 @@ document.addEventListener("click", e => {
   if (d.ap) decide(d.ap, true);
   if (d.rj) decide(d.rj, false);
   if (d.ub) adjust(d.ub);
+  if (d.uv) { viewUid = d.uv; renderModal(); }
+  if (d.dp !== undefined && confirm("Delete this payment method?")) { methods = methods.filter((_, i) => i !== +d.dp); savePay().catch(e => alert(e.message)); }
   if (d.ds && confirm("Delete this service?")) deleteDoc(doc(db, "services", d.ds));
   if (d.es) {
     const s = services.find(x => x.id === d.es); if (!s) return;
-    editId = s.id; $("sName").value = s.name; $("sRate").value = s.rate; $("sMin").value = s.min; $("sMax").value = s.max;
+    editId = s.id; $("sName").value = s.name; $("sCat").value = s.category || ""; $("sRate").value = s.rate; $("sMin").value = s.min; $("sMax").value = s.max;
     $("sTitle").textContent = "Edit service"; $("btnCancel").classList.remove("hide");
     document.querySelector('#nav [data-t="services"]').click(); scrollTo({top: 0, behavior: "smooth"});
   }
