@@ -94,6 +94,12 @@ td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
         <input id="sName" placeholder="Service name (e.g. Facebook Page Likes)">
         <input id="sCat" placeholder="Category (e.g. Facebook Likes) — include the platform name">
         <div class="row"><input id="sRate" type="number" step="0.01" placeholder="Rate per 1000 (৳)"><input id="sMin" type="number" placeholder="Min"><input id="sMax" type="number" placeholder="Max"></div>
+        <h3 style="margin:14px 0 4px">Service Details (shown to users)</h3>
+        <input id="sLink" placeholder="Link Format (e.g. TikTok video link)">
+        <div class="row"><input id="sStart" placeholder="Start Time (e.g. Instant)"><input id="sSpeed" placeholder="Daily Speed (e.g. 500K/Day)"></div>
+        <div class="row"><input id="sDrop" placeholder="Drop Ratio (e.g. 100% Non Drop)"><input id="sQual" placeholder="Quality (e.g. Real Profile)"></div>
+        <input id="sGuar" placeholder="Guarantee (e.g. 365 Days Refill)">
+        <textarea id="sDesc" rows="4" placeholder="Services Details (write anything, new lines allowed)" style="width:100%;padding:11px;margin:4px 0;border-radius:12px;border:1.5px solid var(--line);font:14px Poppins,sans-serif"></textarea>
         <button class="btn" id="btnSave">Save</button> <button class="btn gray hide" id="btnCancel">Cancel edit</button>
       </div>
       <div class="card scroll"><table id="tSvc"></table></div>
@@ -279,10 +285,11 @@ async function setStatus(id, status, selEl) {
 }
 
 /* ---- services ---- */
-function resetForm() { editId = null; ["sName","sCat","sRate","sMin","sMax"].forEach(i => $(i).value = ""); $("sTitle").textContent = "Add service"; $("btnCancel").classList.add("hide"); }
+const svcFields = [["sLink","linkFormat"],["sStart","startTime"],["sSpeed","speed"],["sDrop","drop"],["sQual","quality"],["sGuar","guarantee"],["sDesc","details"]];
+function resetForm() { editId = null; ["sName","sCat","sRate","sMin","sMax",...svcFields.map(x => x[0])].forEach(i => $(i).value = ""); $("sTitle").textContent = "Add service"; $("btnCancel").classList.add("hide"); }
 $("btnCancel").onclick = resetForm;
 $("btnSave").onclick = async () => {
-  const data = {name: $("sName").value.trim(), category: $("sCat").value.trim() || "General", rate: +$("sRate").value, min: +$("sMin").value, max: +$("sMax").value};
+  const data = {name: $("sName").value.trim(), category: $("sCat").value.trim() || "General", rate: +$("sRate").value, min: +$("sMin").value, max: +$("sMax").value, ...Object.fromEntries(svcFields.map(([i, k]) => [k, $(i).value.trim()]))};
   if (!data.name || !data.rate || !data.min || !data.max) return alert("Fill all fields");
   if (data.min > data.max) return alert("Min can't be bigger than Max");
   if (editId) await updateDoc(doc(db, "services", editId), data); else await addDoc(collection(db, "services"), data);
@@ -324,7 +331,7 @@ document.addEventListener("click", e => {
   if (d.ds && confirm("Delete this service?")) deleteDoc(doc(db, "services", d.ds));
   if (d.es) {
     const s = services.find(x => x.id === d.es); if (!s) return;
-    editId = s.id; $("sName").value = s.name; $("sCat").value = s.category || ""; $("sRate").value = s.rate; $("sMin").value = s.min; $("sMax").value = s.max;
+    editId = s.id; $("sName").value = s.name; $("sCat").value = s.category || ""; svcFields.forEach(([i, k]) => $(i).value = s[k] || ""); $("sRate").value = s.rate; $("sMin").value = s.min; $("sMax").value = s.max;
     $("sTitle").textContent = "Edit service"; $("btnCancel").classList.remove("hide");
     document.querySelector('#nav [data-t="services"]').click(); scrollTo({top: 0, behavior: "smooth"});
   }
