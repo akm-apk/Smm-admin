@@ -1,162 +1,279 @@
-<!DOCTYPE html><html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#121212" />
-  <link rel="manifest" href="manifest.json">
-  <title>All-in-One Chat App</title>
-  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
-  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"></script>
-  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js"></script>
-  <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@joeattardi/emoji-button@4.6.4/dist/index.min.js"></script>
-  <style>
-    body { font-family: sans-serif; margin: 0; padding: 0; }
-    .chat { padding: 1rem; }
-    #messages > div { padding: 5px; border-bottom: 1px solid #ccc; }
-    .dark { background: #121212; color: white; }
-    img.profile { width: 30px; height: 30px; border-radius: 50%; }
-  </style>
-</head>
-<body>
-  <div style="padding: 10px;">
-    <button onclick="googleLogin()">🔐 Login with Google</button>
-    <button onclick="toggleTheme()">🌗 Toggle Dark Mode</button>
-    <input type="text" id="searchInput" placeholder="🔍 Search...">
-  </div>
-  <div class="chat">
-    <div id="typingStatus"></div>
-    <div id="messages"></div>
-    <div>
-      <textarea id="messageInput" placeholder="Write a message..." rows="2"></textarea>
-      <div id="emojiPicker"></div>
-      <button id="emojiBtn">😊</button>
-      <input type="file" id="fileInput">
-      <button onclick="sendMessage()">Send</button>
-      <button onclick="uploadFile()">📎</button>
-    </div>
-  </div>
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
-    import { getDatabase, ref, set, push, onChildAdded, update, onValue } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
-    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";const firebaseConfig = {
-  apiKey: "AIzaSyAdJH1iWcLLe0fA8xAuZkONvR4wT7SQnqI",
-  authDomain: "adda-a955e.firebaseapp.com",
-  projectId: "adda-a955e",
-  storageBucket: "adda-a955e.appspot.com",
-  messagingSenderId: "890300577950",
-  appId: "1:890300577950:web:7567c5bf56309a1f31e38f"
-};
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#05C191">
+<title>Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#05C191;--gd:#04a77c;--o:#FF6B00;--cream:#FFF8EC;--ink:#1A1A1A;--mut:#535353;--line:#eadfca}
+*{box-sizing:border-box}body{margin:0;font-family:Poppins,system-ui,sans-serif;background:var(--cream);color:var(--ink)}
+.hide{display:none!important}.muted{color:var(--mut);font-size:13px}
+.btn{display:inline-block;padding:10px 18px;border-radius:999px;border:0;font:600 14px Poppins,sans-serif;cursor:pointer;background:var(--g);color:#fff}
+.btn:hover{background:var(--gd)}.btn.sm{padding:5px 11px;font-size:12px;margin:2px}.btn.red{background:#d92d20}.btn.gray{background:#e9e4d8;color:var(--ink)}.btn.o{background:var(--o)}
+/* login / denied */
+.center{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{background:#fff;border:1px solid var(--line);border-radius:20px;padding:30px;max-width:380px;width:100%;text-align:center}
+.box h1{margin:0 0 6px;font-size:24px}
+/* layout */
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#fff;border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh}
+.logo{font-weight:800;font-size:20px;color:var(--g);margin-bottom:4px}.tagA{font-size:11px;background:#fff1d6;color:#9a5b00;padding:2px 8px;border-radius:99px;font-weight:600}
+aside nav{margin-top:22px;display:flex;flex-direction:column;gap:4px}
+aside nav button{text-align:left;border:0;background:none;padding:11px 14px;border-radius:12px;font:500 14px Poppins,sans-serif;cursor:pointer;color:var(--ink)}
+aside nav button.on{background:var(--g);color:#fff}aside nav button .b{float:right;background:var(--o);color:#fff;border-radius:99px;padding:0 8px;font-size:11px}
+main{padding:22px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px;flex-wrap:wrap}
+.top h2{margin:0}
+@media(max-width:820px){.layout{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}aside nav{flex-direction:row;overflow-x:auto;margin-top:12px}aside nav button{white-space:nowrap}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.stat .n{font-size:26px;font-weight:800;color:var(--g)}.stat .l{color:var(--mut);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}.card h3{margin:0 0 10px}
+input,select{padding:11px;margin:4px 0;border-radius:12px;border:1.5px solid var(--line);font:14px Poppins,sans-serif;background:#fff;width:100%}
+input:focus,select:focus{outline:2px solid var(--g)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th{background:var(--cream);text-align:left}
+td,th{padding:9px;border-bottom:1px solid var(--line);word-break:break-word}
+.tag{padding:3px 10px;border-radius:99px;background:#eee;font-size:12px;font-weight:600}
+.pending{background:#fff1d6;color:#9a5b00}.approved,.completed{background:#d9f7ec;color:#04785a}.rejected,.cancelled{background:#fde1df;color:#b42318}.processing{background:#dde8ff;color:#1d4ed8}
+#errbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:999;background:#b42318;color:#fff;padding:12px 14px;border-radius:12px;font:500 13px Poppins,system-ui,sans-serif;display:none}</style></head><body>
+<div id="errbar"></div>
+<script>window.showErr=function(m){var e=document.getElementById("errbar");e.textContent=m;e.style.display="block"};window.addEventListener("error",function(e){showErr("Error: "+e.message)});window.addEventListener("unhandledrejection",function(e){showErr("Error: "+(e.reason&&e.reason.message||e.reason))});setTimeout(function(){if(!window.__loaded)showErr("Script failed to load. Check internet / try Chrome with Desktop site OFF.")},4000);</script>
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
-const storage = getStorage(app);
-let user;
-const messagesRef = ref(db, "messages");
+
+<div id="login" class="center"><div class="box">
+  <h1>🔐 Admin Panel</h1><p class="muted">Sign in with an admin Gmail account.</p>
+  <button class="btn" id="btnLogin" style="width:100%">Sign in with Google</button>
+</div></div>
+
+<div id="denied" class="center hide"><div class="box">
+  <h1>⛔ Access denied</h1><p class="muted" id="dmail"></p>
+  <button class="btn gray" id="btnOut2">Logout</button>
+</div></div>
+
+<div id="panel" class="layout hide">
+  <aside>
+    <div class="logo">Admin</div><span class="tagA" id="amail"></span>
+    <nav id="nav">
+      <button data-t="dash" class="on">📊 Dashboard</button>
+      <button data-t="deposits">💰 Deposits <span class="b hide" id="bDep">0</span></button>
+      <button data-t="orders">📦 Orders <span class="b hide" id="bOrd">0</span></button>
+      <button data-t="services">🛠 Services</button>
+      <button data-t="users">👥 Users</button>
+    </nav>
+    <button class="btn gray" id="btnOut" style="margin-top:20px;width:100%">Logout</button>
+  </aside>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="t-dash">
+      <div class="top"><h2>Dashboard</h2></div>
+      <div class="stats" id="stats"></div>
+      <div class="card"><h3>Latest pending deposits</h3><div class="scroll"><table id="dashDep"></table></div></div>
+      <div class="card"><h3>Latest orders</h3><div class="scroll"><table id="dashOrd"></table></div></div>
+    </section>
+
+    <!-- Deposits -->
+    <section id="t-deposits" class="hide">
+      <div class="top"><h2>Deposits</h2>
+        <select id="fDep" style="width:auto"><option value="pending">Pending</option><option value="all">All</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+      <div class="card scroll"><table id="tDep"></table></div>
+    </section>
+
+    <!-- Orders -->
+    <section id="t-orders" class="hide">
+      <div class="top"><h2>Orders</h2>
+        <select id="fOrd" style="width:auto"><option value="all">All</option><option>pending</option><option>processing</option><option>completed</option><option>cancelled</option></select></div>
+      <p class="muted">Setting an order to <b>cancelled</b> refunds the charge to the user's balance automatically.</p>
+      <div class="card scroll"><table id="tOrd"></table></div>
+    </section>
+
+    <!-- Services -->
+    <section id="t-services" class="hide">
+      <div class="top"><h2>Services</h2></div>
+      <div class="card"><h3 id="sTitle">Add service</h3>
+        <input id="sName" placeholder="Service name (e.g. Facebook Page Likes)">
+        <div class="row"><input id="sRate" type="number" step="0.01" placeholder="Rate per 1000 (৳)"><input id="sMin" type="number" placeholder="Min"><input id="sMax" type="number" placeholder="Max"></div>
+        <button class="btn" id="btnSave">Save</button> <button class="btn gray hide" id="btnCancel">Cancel edit</button>
+      </div>
+      <div class="card scroll"><table id="tSvc"></table></div>
+    </section>
+
+    <!-- Users -->
+    <section id="t-users" class="hide">
+      <div class="top"><h2>Users</h2><input id="uSearch" placeholder="Search email or name" style="width:240px"></div>
+      <div class="card scroll"><table id="tUsr"></table></div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,addDoc,setDoc,collection,onSnapshot,runTransaction,updateDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== index.html এর মতো একই সেটিংস ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyAOc9sGmAiUp3gqn53N-B4DLray7lSWnNA",
+  authDomain: "smmpanel-d364f.firebaseapp.com",
+  projectId: "smmpanel-d364f",
+  storageBucket: "smmpanel-d364f.firebasestorage.app",
+  messagingSenderId: "1097174899590",
+  appId: "1:1097174899590:web:dbf15dfd305b9866716a07"
+};
+const ADMIN_EMAILS = ["your@gmail.com"];
+/* ======================================== */
+
+window.__loaded = true;
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const r2 = n => Math.round(n * 100) / 100, tk = n => "৳" + r2(n || 0);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st = s => `<span class="tag ${s}">${s}</span>`;
+const when = t => t?.seconds ? new Date(t.seconds * 1000).toLocaleString() : "";
+let unsubs = [], isAdmin = false, users = [], deposits = [], orders = [], services = [], editId = null;
+
+const doLogin = async () => {
+  const p = new GoogleAuthProvider();
+  try { await signInWithPopup(auth, p); }
+  catch (e) {
+    if (["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"].includes(e.code)) return signInWithRedirect(auth, p);
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
+    if (e.code === "auth/unauthorized-domain") return showErr("Add this domain in Firebase → Authentication → Settings → Authorized domains: " + location.hostname);
+    showErr(e.code + " — " + e.message);
+  }
+};
+getRedirectResult(auth).catch(e => showErr(e.code + " — " + e.message));
+$("btnLogin").onclick = doLogin;
+$("btnOut").onclick = $("btnOut2").onclick = () => signOut(auth);
+
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["dash","deposits","orders","services","users"].forEach(t => $("t-" + t).classList.toggle("hide", t !== b.dataset.t));
+});
 
 onAuthStateChanged(auth, u => {
-  if (u) {
-    user = u;
-    listenMessages();
-    setupTyping();
+  unsubs.forEach(f => f()); unsubs = [];
+  isAdmin = !!u && ADMIN_EMAILS.includes(u.email);
+  $("login").classList.toggle("hide", !!u);
+  $("denied").classList.toggle("hide", !(u && !isAdmin));
+  $("panel").classList.toggle("hide", !isAdmin);
+  if (u && !isAdmin) $("dmail").textContent = u.email + " is not an admin.";
+  if (!isAdmin) return;
+  $("amail").textContent = u.email;
+  const sub = (name, fn) => unsubs.push(onSnapshot(collection(db, name), s => { fn(s.docs.map(d => ({id: d.id, ...d.data()}))); renderAll(); }, e => alert(name + ": " + e.message)));
+  sub("users", x => users = x); sub("deposits", x => deposits = x); sub("orders", x => orders = x); sub("services", x => services = x);
+});
+
+const newest = a => [...a].sort((x, y) => (y.createdAt?.seconds || 0) - (x.createdAt?.seconds || 0));
+function table(id, heads, rows) {
+  $(id).innerHTML = "<tr>" + heads.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    (rows.length ? rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") : `<tr><td colspan="${heads.length}" class="muted">Nothing here yet.</td></tr>`);
+}
+const depBtns = d => d.status === "pending" ? `<button class="btn sm" data-ap="${d.id}">Approve</button><button class="btn sm red" data-rj="${d.id}">Reject</button>` : "";
+const ordSel = o => `<select data-os="${o.id}" style="width:auto">${["pending","processing","completed","cancelled"].map(x => `<option ${x === o.status ? "selected" : ""}>${x}</option>`).join("")}</select>`;
+
+function renderAll() {
+  const pd = deposits.filter(d => d.status === "pending"), po = orders.filter(o => o.status === "pending");
+  $("bDep").textContent = pd.length; $("bDep").classList.toggle("hide", !pd.length);
+  $("bOrd").textContent = po.length; $("bOrd").classList.toggle("hide", !po.length);
+
+  const approved = deposits.filter(d => d.status === "approved").reduce((a, d) => a + d.amount, 0);
+  const revenue = orders.filter(o => o.status !== "cancelled").reduce((a, o) => a + o.charge, 0);
+  const held = users.reduce((a, u) => a + (u.balance || 0), 0);
+  $("stats").innerHTML = [["Users", users.length], ["Total deposited", tk(approved)], ["Total sales", tk(revenue)], ["User balances", tk(held)],
+    ["Pending deposits", pd.length], ["Pending orders", po.length], ["Total orders", orders.length]]
+    .map(([l, n]) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+
+  table("dashDep", ["User","Method","Amount","TrxID",""], newest(pd).slice(0, 5).map(d => [esc(d.email), esc(d.method), tk(d.amount), esc(d.trxId), depBtns(d)]));
+  table("dashOrd", ["User","Service","Qty","Charge","Status"], newest(orders).slice(0, 8).map(o => [esc(o.email), esc(o.serviceName), o.qty, tk(o.charge), st(o.status)]));
+
+  const fd = $("fDep").value;
+  table("tDep", ["Date","User","Method","Amount","TrxID","Status",""], newest(deposits).filter(d => fd === "all" || d.status === fd)
+    .map(d => [when(d.createdAt), esc(d.email), esc(d.method), tk(d.amount), esc(d.trxId), st(d.status), depBtns(d)]));
+
+  const fo = $("fOrd").value;
+  table("tOrd", ["Date","User","Service","Link","Qty","Charge","Status"], newest(orders).filter(o => fo === "all" || o.status === fo)
+    .map(o => [when(o.createdAt), esc(o.email), esc(o.serviceName), `<a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${esc(o.link)}</a>`, o.qty, tk(o.charge), ordSel(o)]));
+
+  table("tSvc", ["Name","Rate/1000","Min","Max",""], services.map(s => [esc(s.name), tk(s.rate), s.min, s.max,
+    `<button class="btn sm o" data-es="${s.id}">Edit</button><button class="btn sm red" data-ds="${s.id}">Delete</button>`]));
+
+  const q = $("uSearch").value.toLowerCase();
+  table("tUsr", ["Name","Email","Balance","Joined",""], newest(users).filter(u => (u.email + " " + u.name).toLowerCase().includes(q))
+    .map(u => [esc(u.name), esc(u.email), `<b>${tk(u.balance)}</b>`, when(u.createdAt), `<button class="btn sm" data-ub="${u.id}">Adjust balance</button>`]));
+}
+$("fDep").onchange = $("fOrd").onchange = $("uSearch").oninput = renderAll;
+
+/* ---- deposits ---- */
+async function decide(id, ok) {
+  try {
+    await runTransaction(db, async t => {
+      const dref = doc(db, "deposits", id), d = await t.get(dref);
+      if (d.data().status !== "pending") return;
+      if (ok) {
+        const uref = doc(db, "users", d.data().uid), u = await t.get(uref);
+        t.update(uref, {balance: r2((u.data().balance || 0) + d.data().amount)});
+      }
+      t.update(dref, {status: ok ? "approved" : "rejected"});
+    });
+  } catch (e) { alert(e.message); }
+}
+
+/* ---- orders ---- */
+async function setStatus(id, status, selEl) {
+  try {
+    await runTransaction(db, async t => {
+      const oref = doc(db, "orders", id), o = await t.get(oref), od = o.data();
+      if (od.status === status) return;
+      if (od.status === "cancelled") throw new Error("A cancelled (refunded) order can't be reopened.");
+      if (status === "cancelled") {
+        const uref = doc(db, "users", od.uid), u = await t.get(uref);
+        t.update(uref, {balance: r2((u.data().balance || 0) + od.charge)});
+      }
+      t.update(oref, {status});
+    });
+  } catch (e) { alert(e.message); renderAll(); }
+}
+
+/* ---- services ---- */
+function resetForm() { editId = null; ["sName","sRate","sMin","sMax"].forEach(i => $(i).value = ""); $("sTitle").textContent = "Add service"; $("btnCancel").classList.add("hide"); }
+$("btnCancel").onclick = resetForm;
+$("btnSave").onclick = async () => {
+  const data = {name: $("sName").value.trim(), rate: +$("sRate").value, min: +$("sMin").value, max: +$("sMax").value};
+  if (!data.name || !data.rate || !data.min || !data.max) return alert("Fill all fields");
+  if (data.min > data.max) return alert("Min can't be bigger than Max");
+  if (editId) await updateDoc(doc(db, "services", editId), data); else await addDoc(collection(db, "services"), data);
+  resetForm();
+};
+
+/* ---- users ---- */
+async function adjust(id) {
+  const u = users.find(x => x.id === id); if (!u) return;
+  const v = prompt(`${u.email}\nCurrent balance: ${tk(u.balance)}\n\nEnter amount to ADD (use a minus sign to deduct):`);
+  const amt = parseFloat(v); if (!v || isNaN(amt) || amt === 0) return;
+  try {
+    await runTransaction(db, async t => {
+      const ref = doc(db, "users", id), s = await t.get(ref), nb = r2((s.data().balance || 0) + amt);
+      if (nb < 0) throw new Error("Balance can't go below 0");
+      t.update(ref, {balance: nb});
+    });
+  } catch (e) { alert(e.message); }
+}
+
+/* ---- click handlers ---- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !isAdmin) return;
+  const d = b.dataset;
+  if (d.ap) decide(d.ap, true);
+  if (d.rj) decide(d.rj, false);
+  if (d.ub) adjust(d.ub);
+  if (d.ds && confirm("Delete this service?")) deleteDoc(doc(db, "services", d.ds));
+  if (d.es) {
+    const s = services.find(x => x.id === d.es); if (!s) return;
+    editId = s.id; $("sName").value = s.name; $("sRate").value = s.rate; $("sMin").value = s.min; $("sMax").value = s.max;
+    $("sTitle").textContent = "Edit service"; $("btnCancel").classList.remove("hide");
+    document.querySelector('#nav [data-t="services"]').click(); scrollTo({top: 0, behavior: "smooth"});
   }
 });
-
-window.googleLogin = () => {
-  signInWithPopup(auth, new GoogleAuthProvider());
-};
-
-window.sendMessage = () => {
-  const msg = document.getElementById("messageInput").value;
-  if (!msg) return;
-  const newMsgRef = push(messagesRef);
-  set(newMsgRef, {
-    text: msg,
-    sender: user.uid,
-    name: user.displayName,
-    time: Date.now(),
-    seen: false
-  });
-  document.getElementById("messageInput").value = "";
-};
-
-function listenMessages() {
-  onChildAdded(messagesRef, (snap) => {
-    const msg = snap.val();
-    const key = snap.key;
-    if (msg.sender !== user.uid && !msg.seen) {
-      update(ref(db, `messages/${key}`), { seen: true });
-    }
-    const div = document.createElement("div");
-    div.innerHTML = `<b>${msg.name}</b>: ${msg.text || ''} ${msg.fileUrl ? `<a href='${msg.fileUrl}' target='_blank'>📎 ${msg.fileName}</a>` : ''} ${(msg.sender === user.uid) ? (msg.seen ? '✅ Seen' : '⏳ Sent') : ''}`;
-    document.getElementById("messages").appendChild(div);
-  });
-}
-
-// Emoji
-const picker = new EmojiButton();
-document.getElementById("emojiBtn").addEventListener("click", () => picker.togglePicker(document.getElementById("emojiBtn")));
-picker.on("emoji", emoji => {
-  document.getElementById("messageInput").value += emoji;
-});
-
-// Typing
-function setupTyping() {
-  const typingRef = ref(db, `typingStatus/${user.uid}`);
-  document.getElementById("messageInput").addEventListener("input", () => {
-    set(typingRef, { name: user.displayName, typing: true });
-    setTimeout(() => set(typingRef, { name: user.displayName, typing: false }), 1000);
-  });
-
-  onValue(ref(db, "typingStatus"), snap => {
-    const typingUsers = Object.values(snap.val() || {}).filter(u => u.typing && u.name !== user.displayName);
-    document.getElementById("typingStatus").innerText = typingUsers.length ? `${typingUsers[0].name} is typing...` : "";
-  });
-}
-
-// File upload
-window.uploadFile = () => {
-  const file = document.getElementById("fileInput").files[0];
-  if (!file) return;
-  const fileRef = storageRef(storage, `uploads/${Date.now()}_${file.name}`);
-  uploadBytes(fileRef, file).then(() => getDownloadURL(fileRef)).then(url => {
-    const newMsgRef = push(messagesRef);
-    set(newMsgRef, {
-      fileUrl: url,
-      fileName: file.name,
-      sender: user.uid,
-      name: user.displayName,
-      time: Date.now(),
-      seen: false
-    });
-  });
-};
-
-// Dark mode
-window.toggleTheme = () => {
-  document.body.classList.toggle("dark");
-  localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
-};
-if (localStorage.getItem("theme") === "dark") document.body.classList.add("dark");
-
-// Search
-document.getElementById("searchInput").addEventListener("input", function () {
-  const query = this.value.toLowerCase();
-  const all = document.querySelectorAll("#messages > div");
-  all.forEach(div => {
-    div.style.display = div.textContent.toLowerCase().includes(query) ? "block" : "none";
-  });
-});
-
-// Register service worker
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js')
-    .then(() => console.log('✅ PWA service worker registered'))
-    .catch(err => console.error('❌ Service worker registration failed:', err));
-}
-
-  </script>
-</body>
-</html>
+document.addEventListener("change", e => { if (isAdmin && e.target.dataset.os) setStatus(e.target.dataset.os, e.target.value); });
+</script>
+</body></html>
